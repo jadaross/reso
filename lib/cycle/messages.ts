@@ -1,136 +1,59 @@
-import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import { getDb } from "@/lib/db";
 import {
   availability,
   groupSecrets,
   members,
+  monthVotes,
   outings,
   picks,
   plusOnes,
   pushSubscriptions,
+  ratings,
   sentMessages,
 } from "@/lib/db/schema";
 import { sendToSubscriptions } from "@/lib/push/send";
 
-import { announcementText, monthName, shortDate } from "./announcement";
+import { announcementText } from "./announcement";
 import { goingMembers } from "./attendance";
-import { guestsGoing } from "./booking";
+import { guestsGoing, headcount } from "./booking";
+import { addMonths, todayInLondon, type DayString } from "./dates";
+import { loadReminderSetting, loadReminderSettings } from "./reminder-settings";
 import {
-  closeDayFor,
-  stockUpDayFor,
-  todayInLondon,
-  type DayString,
-} from "./dates";
+  averageStars,
+  dueKinds,
+  hasntVoted,
+  isEnabled,
+  notInYet,
+  pickerAudience,
+  reminderFor,
+  theLastOne,
+  wentUnrated,
+  wordingFor,
+  type Audience,
+  type MessageFacts,
+  type MessageKind,
+  type OutingState,
+} from "./reminders";
+
+export { copyFor } from "./reminders";
+export type { MessageFacts, MessageKind } from "./reminders";
 
 const TIER_WORD = { low: "cheap", medium: "middling", high: "expensive" } as const;
 
-/**
- * The message calendar, settled in wayfinder ticket 05 and added to since.
+type OutingRow = typeof outings.$inferSelect;
+
+/*
+ * The message calendar: which kinds exist, when each is due and who hears it
+ * live in ./reminders.ts; this file finds the people and sends.
  *
- * Every kind fires at most once per Outing, enforced by a unique key on
+ * Every timed kind fires at most once per Outing, enforced by a unique key on
  * (outing, kind) rather than by the job knowing what day it is — Hobby's cron may
  * double-fire and does not retry, so "have we sent this yet" is the only safe
- * question to ask.
- *
- * WORDING IS A DRAFT. Ticket 05 expects Jada to rewrite these once she has seen
- * them arrive on a real phone. They are all in this one file so that doing so
- * touches nothing else.
+ * question to ask. A kind the Admin has switched off is never claimed, so
+ * switching it back on later still works.
  */
-export type MessageKind =
-  | "opened"
-  | "stock-up"
-  | "last-call"
-  | "closing-soon"
-  | "announced"
-  | "book-nudge"
-  | "week-before"
-  | "day-before"
-  | "rate";
-
-type Audience = "everyone" | "silent" | "admins" | "attending" | "picker";
-
-const CALENDAR: Record<MessageKind, { audience: Audience; tag: string }> = {
-  opened: { audience: "everyone", tag: "month" },
-  "stock-up": { audience: "everyone", tag: "list" },
-  "last-call": { audience: "silent", tag: "month" },
-  "closing-soon": { audience: "everyone", tag: "month" },
-  announced: { audience: "everyone", tag: "month" },
-  "book-nudge": { audience: "picker", tag: "booking" },
-  "week-before": { audience: "attending", tag: "dinner" },
-  "day-before": { audience: "attending", tag: "dinner" },
-  rate: { audience: "attending", tag: "dinner" },
-};
-
-export type MessageFacts = {
-  month: string;
-  place: string | null;
-  party: boolean;
-  answered: number;
-  total: number;
-  announcement: string;
-  /** Picks in this month's tier. */
-  inTier: number;
-  tierLabel: string;
-  chosenDate: DayString | null;
-  pickedBy: string | null;
-  booked: boolean;
-};
-
-export function copyFor(
-  kind: MessageKind,
-  facts: MessageFacts,
-): { title: string; body: string } {
-  const month = monthName(facts.month);
-  const place = facts.party ? "The dinner party" : (facts.place ?? "Dinner");
-
-  switch (kind) {
-    case "opened":
-      return {
-        title: `${month} is open`,
-        body: "Tap the evenings you can do.",
-      };
-    case "stock-up":
-      return {
-        title: "Add some places",
-        body: `${month} is a ${facts.tierLabel} month. Anywhere you fancy — it takes ten seconds.`,
-      };
-    case "closing-soon":
-      return {
-        title: `${month} closes in two days`,
-        body: "Last chance to change the evenings you can do.",
-      };
-    case "last-call":
-      return {
-        title: `${month} closes in a week`,
-        body: `${facts.answered} of ${facts.total} are in. Yours are still blank.`,
-      };
-    case "announced":
-      return { title: `${month} is settled`, body: facts.announcement };
-    case "book-nudge":
-      return {
-        title: `${facts.place ?? "The table"} isn't booked yet`,
-        body: `You picked it, so it's yours to book${
-          facts.chosenDate ? ` for ${shortDate(facts.chosenDate)}` : ""
-        }. Tap the ticket once it's done.`,
-      };
-    case "week-before":
-      return {
-        title: `${place} in a week`,
-        body: facts.booked ? facts.announcement : `${facts.announcement} Still not booked.`,
-      };
-    case "day-before":
-      return {
-        title: `${place} tomorrow`,
-        body: facts.announcement,
-      };
-    case "rate":
-      return {
-        title: facts.party ? "How was the dinner party?" : `How was ${facts.place ?? "it"}?`,
-        body: "Give it a score while you still remember.",
-      };
-  }
-}
 
 /** The live Group Link, so a notification opens the app rather than a dead path. */
 async function groupPath(): Promise<string> {
@@ -154,100 +77,92 @@ function subscriptionsOf() {
     .innerJoin(members, eq(members.id, pushSubscriptions.memberId));
 }
 
-async function audienceSubscriptions(audience: Audience, outingId: string) {
-  const db = getDb();
-  const base = subscriptionsOf();
+/** Every live Member's id, for a push to the whole Group. */
+export async function everyoneIds(): Promise<string[]> {
+  const rows = await getDb()
+    .select({ id: members.id })
+    .from(members)
+    .where(isNull(members.archivedAt));
+  return rows.map((row) => row.id);
+}
 
-  if (audience === "everyone") {
-    return base.where(isNull(members.archivedAt));
-  }
+async function adminIds(): Promise<string[]> {
+  const rows = await getDb()
+    .select({ id: members.id })
+    .from(members)
+    .where(and(isNull(members.archivedAt), eq(members.isAdmin, true)));
+  return rows.map((row) => row.id);
+}
 
-  if (audience === "admins") {
-    return base.where(and(isNull(members.archivedAt), eq(members.isAdmin, true)));
-  }
-
-  if (audience === "attending") {
-    const [outing] = await db
-      .select({ id: outings.id, status: outings.status, chosenDate: outings.chosenDate })
-      .from(outings)
-      .where(eq(outings.id, outingId))
-      .limit(1);
-    const going = outing ? (await goingMembers(outing)).map((row) => row.id) : [];
-    if (going.length === 0) return base.where(eq(members.id, "00000000-0000-0000-0000-000000000000"));
-    return base.where(and(isNull(members.archivedAt), inArray(members.id, going)));
-  }
-
-  if (audience === "picker") {
-    // Whoever added the drawn place. If they have left the Group, the Admins
-    // hear instead — a booking nobody is chasing is worse than a nudge nobody asked for.
-    const [outing] = await db
-      .select({ memberId: picks.memberId, archivedAt: members.archivedAt })
-      .from(outings)
-      .innerJoin(picks, eq(picks.id, outings.drawnPickId))
-      .innerJoin(members, eq(members.id, picks.memberId))
-      .where(eq(outings.id, outingId))
-      .limit(1);
-    if (outing && !outing.archivedAt) {
-      return base.where(eq(members.id, outing.memberId));
-    }
-    return base.where(and(isNull(members.archivedAt), eq(members.isAdmin, true)));
-  }
-
-  // "silent": only Members who have recorded no Availability at all. Nagging people
-  // who have already answered is how a group app gets muted.
-  const answered = db
-    .select({ memberId: availability.memberId })
+async function answeredIds(outingId: string): Promise<string[]> {
+  const rows = await getDb()
+    .selectDistinct({ memberId: availability.memberId })
     .from(availability)
     .where(eq(availability.outingId, outingId));
-
-  return base.where(
-    and(isNull(members.archivedAt), notInArray(members.id, answered)),
-  );
+  return rows.map((row) => row.memberId);
 }
 
-/**
- * Send one message kind for one Outing, unless it has already gone.
- *
- * The claim is written first and the push sent second: a crash after sending would
- * otherwise send it twice on the next run, and a missed notification is a far
- * smaller problem than a duplicate one.
- */
-export async function sendOnce(
-  outingId: string,
-  kind: MessageKind,
-  copy: { title: string; body: string },
-): Promise<{ sent: number; skipped: boolean }> {
+async function picker(outing: OutingRow) {
+  if (!outing.drawnPickId) return null;
+  const [row] = await getDb()
+    .select({ id: picks.memberId, archivedAt: members.archivedAt })
+    .from(picks)
+    .innerJoin(members, eq(members.id, picks.memberId))
+    .where(eq(picks.id, outing.drawnPickId))
+    .limit(1);
+  return row ? { id: row.id, archived: Boolean(row.archivedAt) } : null;
+}
+
+/** The Members one kind goes to, for one Outing. */
+async function recipients(audience: Audience, outing: OutingRow): Promise<string[]> {
   const db = getDb();
-
-  const claimed = await db
-    .insert(sentMessages)
-    .values({ outingId, kind })
-    .onConflictDoNothing()
-    .returning({ id: sentMessages.id });
-
-  if (claimed.length === 0) return { sent: 0, skipped: true };
-
-  const subscriptions = await audienceSubscriptions(
-    CALENDAR[kind].audience,
-    outingId,
-  );
-
-  const { sent } = await sendToSubscriptions(subscriptions, {
-    title: copy.title,
-    body: copy.body,
-    url: await groupPath(),
-    tag: CALENDAR[kind].tag,
-  });
-
-  return { sent, skipped: false };
+  switch (audience) {
+    case "everyone":
+      return everyoneIds();
+    case "admins":
+      return adminIds();
+    case "not-in-yet":
+      // Nagging people who have already answered is how a group app gets muted.
+      return notInYet(await everyoneIds(), await answeredIds(outing.id));
+    case "the-last-one":
+      return theLastOne(await everyoneIds(), await answeredIds(outing.id));
+    case "hasnt-voted": {
+      const voted = await db
+        .select({ memberId: monthVotes.memberId })
+        .from(monthVotes)
+        .where(eq(monthVotes.month, addMonths(outing.month, 1)));
+      return hasntVoted(
+        await everyoneIds(),
+        voted.map((row) => row.memberId),
+      );
+    }
+    case "going":
+      return (await goingMembers(outing)).map((row) => row.id);
+    case "went-unrated": {
+      const [went, rated] = await Promise.all([
+        goingMembers(outing),
+        db
+          .select({ memberId: ratings.memberId })
+          .from(ratings)
+          .where(eq(ratings.outingId, outing.id)),
+      ]);
+      return wentUnrated(
+        went.map((row) => row.id),
+        rated.map((row) => row.memberId),
+      );
+    }
+    case "picker":
+      return pickerAudience(await picker(outing), await adminIds(), true);
+    case "pick-owner":
+      return pickerAudience(await picker(outing), [], false);
+    case "booker":
+      return outing.bookedBy ? [outing.bookedBy] : [];
+  }
 }
 
 /**
- * Push something to a set of Members right now, outside the calendar.
- *
- * For the moments that happen when someone taps rather than when the day
- * changes: the table being booked, the headcount moving after it was. No ledger,
- * because each tap is its own event.
+ * Push something to a set of Members right now. Archived Members are skipped.
+ * Returns how many Devices it reached.
  */
 export async function pushToMembers(
   memberIds: string[],
@@ -264,36 +179,75 @@ export async function pushToMembers(
   return sent;
 }
 
-/** Every live Member's id, for a push to the whole Group. */
-export async function everyoneIds(): Promise<string[]> {
-  const rows = await getDb()
-    .select({ id: members.id })
-    .from(members)
-    .where(isNull(members.archivedAt));
-  return rows.map((row) => row.id);
+/**
+ * Send one message kind for one Outing, unless it has already gone.
+ *
+ * The claim is written first and the push sent second: a crash after sending would
+ * otherwise send it twice on the next run, and a missed notification is a far
+ * smaller problem than a duplicate one.
+ */
+export async function sendOnce(
+  outing: OutingRow,
+  kind: MessageKind,
+  copy: { title: string; body: string },
+): Promise<{ sent: number; skipped: boolean }> {
+  const claimed = await getDb()
+    .insert(sentMessages)
+    .values({ outingId: outing.id, kind })
+    .onConflictDoNothing()
+    .returning({ id: sentMessages.id });
+
+  if (claimed.length === 0) return { sent: 0, skipped: true };
+
+  const reminder = reminderFor(kind);
+  const sent = await pushToMembers(await recipients(reminder.audience, outing), {
+    ...copy,
+    tag: reminder.tag,
+  });
+  return { sent, skipped: false };
+}
+
+/**
+ * A kind that goes out when someone taps — Booked, or a change of plans after
+ * it. No ledger, because each tap is its own event, but the Admin's switch and
+ * wording apply exactly as they do to the morning run.
+ */
+export async function sendTapped(
+  kind: Extract<MessageKind, "booked" | "headcount">,
+  outing: OutingRow,
+  extra: Partial<MessageFacts>,
+): Promise<number> {
+  const setting = await loadReminderSetting(kind);
+  if (!isEnabled(kind, setting ? new Map([[kind, setting]]) : new Map())) return 0;
+
+  const facts = { ...(await factsFor(outing)), ...extra };
+  const reminder = reminderFor(kind);
+  return pushToMembers(await recipients(reminder.audience, outing), {
+    ...wordingFor(kind, facts, setting),
+    tag: reminder.tag,
+  });
 }
 
 /** The facts the wording needs for one Outing, as things stand. */
-export async function factsFor(
-  outing: typeof outings.$inferSelect,
-): Promise<MessageFacts> {
+export async function factsFor(outing: OutingRow): Promise<MessageFacts> {
+  return (await loadOuting(outing)).facts;
+}
+
+/** The facts for the wording and the state for "what is due", in one go. */
+async function loadOuting(
+  outing: OutingRow,
+): Promise<{ facts: MessageFacts; state: OutingState }> {
   const db = getDb();
-  const [tapped, going, plusOneRows, total, drawn, inTier, booker] =
+  const [tapped, going, plusOneRows, everyone, drawn, inTier, booker, votes, stars] =
     await Promise.all([
-      db
-        .selectDistinct({ memberId: availability.memberId })
-        .from(availability)
-        .where(eq(availability.outingId, outing.id)),
+      answeredIds(outing.id),
       goingMembers(outing),
       db
-        .select({ name: members.name })
+        .select({ memberId: plusOnes.memberId, name: members.name })
         .from(plusOnes)
         .innerJoin(members, eq(members.id, plusOnes.memberId))
         .where(eq(plusOnes.outingId, outing.id)),
-      db
-        .select({ n: sql<number>`count(*)::int` })
-        .from(members)
-        .where(isNull(members.archivedAt)),
+      everyoneIds(),
       outing.drawnPickId
         ? db
             .select({ name: picks.name, pickedBy: members.name })
@@ -310,27 +264,50 @@ export async function factsFor(
             .where(eq(members.id, outing.bookedBy))
             .limit(1)
         : Promise.resolve([]),
+      db
+        .select({ memberId: monthVotes.memberId })
+        .from(monthVotes)
+        .innerJoin(members, eq(members.id, monthVotes.memberId))
+        .where(
+          and(eq(monthVotes.month, addMonths(outing.month, 1)), isNull(members.archivedAt)),
+        ),
+      db
+        .select({ score: ratings.score })
+        .from(ratings)
+        .where(eq(ratings.outingId, outing.id)),
     ]);
 
+  const live = new Set(everyone);
+  const answered = tapped.filter((id) => live.has(id));
   const goingNames = going.map((row) => row.name);
   const pickedBy = drawn[0]?.pickedBy ?? null;
+  const place = drawn[0]?.name ?? null;
 
-  return {
+  const facts: MessageFacts = {
     month: outing.month,
-    place: drawn[0]?.name ?? null,
+    place,
     party: outing.kind === "party",
-    answered: tapped.length,
-    total: total[0]?.n ?? 0,
+    answered: answered.length,
+    total: everyone.length,
     inTier: inTier.length,
+    tier: outing.tier,
     tierLabel: TIER_WORD[outing.tier],
     chosenDate: outing.chosenDate,
     pickedBy,
     booked: Boolean(outing.bookedAt),
+    time: outing.bookedTime,
+    bookedFor: outing.bookedFor,
+    heads: headcount(
+      going.map((row) => row.id),
+      plusOneRows.map((row) => row.memberId),
+    ),
+    voted: votes.length,
+    stars: averageStars(stars.map((row) => row.score)),
     announcement: announcementText({
       month: outing.month,
       kind: outing.kind,
       chosenDate: outing.chosenDate,
-      place: drawn[0]?.name ?? null,
+      place,
       area: null,
       tier: outing.tier,
       going: goingNames.length,
@@ -343,6 +320,21 @@ export async function factsFor(
       bookedBy: outing.bookedAt ? (booker[0]?.name ?? "someone") : null,
     }),
   };
+
+  const state: OutingState = {
+    month: outing.month,
+    status: outing.status,
+    kind: outing.kind,
+    chosenDate: outing.chosenDate,
+    hasPlace: Boolean(place),
+    booked: Boolean(outing.bookedAt),
+    inTier: inTier.length,
+    total: everyone.length,
+    notIn: everyone.length - answered.length,
+    ratings: stars.length,
+  };
+
+  return { facts, state };
 }
 
 /**
@@ -354,69 +346,19 @@ export async function factsFor(
 export async function sendDueMessages(
   today: DayString = todayInLondon(),
 ): Promise<{ kind: MessageKind; month: string; sent: number }[]> {
-  const db = getDb();
   const done: { kind: MessageKind; month: string; sent: number }[] = [];
+  const settings = await loadReminderSettings();
 
-  const live = await db
+  const live = await getDb()
     .select()
     .from(outings)
     .where(inArray(outings.status, ["open", "announced", "done"]));
 
   for (const outing of live) {
-    const facts = await factsFor(outing);
-    const due: MessageKind[] = [];
-
-    if (outing.status === "open") {
-      due.push("opened");
-
-      // The 5th, unconditionally, and anchored to the 5th rather than to Close Day.
-      // An earlier version only fired when the tier was thin, which meant the most
-      // active months went silent — the point is to keep people opening the app, not
-      // only to rescue an empty list. Anchoring it here keeps it early even though
-      // Close Day has since moved a week later.
-      // Not for a dinner party: there is no list to stock.
-      if (outing.kind !== "party" && today >= stockUpDayFor(outing.month)) {
-        due.push("stock-up");
-      }
-
-      // A week before Close Day, derived from closeDayFor rather than restated —
-      // the same rule the Draw uses, so the nudge cannot drift away from the close.
-      if (today >= addDays(closeDayFor(outing.month), -7)) {
-        due.push("last-call");
-      }
-
-      if (today >= addDays(closeDayFor(outing.month), -2)) {
-        due.push("closing-soon");
-      }
-    }
-
-    if (outing.status === "announced") {
-      due.push("announced");
-
-      // Three days after the draw, the person whose place it is hears that the
-      // table is still theirs to book. Once, and only while it is unbooked.
-      if (
-        outing.kind !== "party" &&
-        facts.place &&
-        !outing.bookedAt &&
-        today >= addDays(closeDayFor(outing.month), 3)
-      ) {
-        due.push("book-nudge");
-      }
-
-      if (outing.chosenDate && addDays(outing.chosenDate, -7) <= today) {
-        due.push("week-before");
-      }
-
-      if (outing.chosenDate && addDays(outing.chosenDate, -1) <= today) {
-        due.push("day-before");
-      }
-    }
-
-    if (outing.status === "done") due.push("rate");
-
-    for (const kind of due) {
-      const { sent, skipped } = await sendOnce(outing.id, kind, copyFor(kind, facts));
+    const { facts, state } = await loadOuting(outing);
+    for (const kind of dueKinds(state, today, settings)) {
+      const copy = wordingFor(kind, facts, settings.get(kind));
+      const { sent, skipped } = await sendOnce(outing, kind, copy);
       if (!skipped) done.push({ kind, month: outing.month, sent });
     }
   }
@@ -424,8 +366,31 @@ export async function sendDueMessages(
   return done;
 }
 
-function addDays(day: DayString, delta: number): DayString {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + delta);
-  return date.toISOString().slice(0, 10);
+/**
+ * The Outing a reminder's preview should describe: the settled dinner for the
+ * kinds about the draw and the dinner, the open month for the ones before it,
+ * and the last dinner for the ones after.
+ */
+export async function previewFacts(): Promise<{
+  before: MessageFacts | null;
+  settled: MessageFacts | null;
+  after: MessageFacts | null;
+}> {
+  const db = getDb();
+  const latest = (status: "open" | "announced" | "done") =>
+    db
+      .select()
+      .from(outings)
+      .where(eq(outings.status, status))
+      .orderBy(desc(outings.month))
+      .limit(1);
+  const [[open], [announced], [past]] = await Promise.all([
+    latest("open"),
+    latest("announced"),
+    latest("done"),
+  ]);
+  const [before, settled, after] = await Promise.all(
+    [open, announced, past].map((row) => (row ? factsFor(row) : Promise.resolve(null))),
+  );
+  return { before, settled, after };
 }

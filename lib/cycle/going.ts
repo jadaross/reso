@@ -5,7 +5,7 @@ import { attendance, availability, outings, picks, plusOnes } from "@/lib/db/sch
 
 import { goingMembers } from "./attendance";
 import { bookingFits, headcount } from "./booking";
-import { pushToMembers } from "./messages";
+import { sendTapped } from "./messages";
 
 type SettledOuting = typeof outings.$inferSelect;
 
@@ -109,10 +109,5 @@ export async function tellBookerIfChanged(
   const now = await currentHeadcount(outing);
   if (bookingFits(outing.bookedFor, now)) return;
 
-  const place = await placeOf(outing.id);
-  await pushToMembers([outing.bookedBy], {
-    title: `Now ${now} for ${place ?? "dinner"}`,
-    body: `${who} changed their plans. The table is booked for ${outing.bookedFor}.`,
-    tag: "booking",
-  });
+  await sendTapped("headcount", outing, { heads: now, name: who });
 }

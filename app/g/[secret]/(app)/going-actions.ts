@@ -3,14 +3,12 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { shortDate } from "@/lib/cycle/announcement";
 import {
   currentHeadcount,
-  placeOf,
   setMemberGoing,
   tellBookerIfChanged,
 } from "@/lib/cycle/going";
-import { everyoneIds, pushToMembers } from "@/lib/cycle/messages";
+import { sendTapped } from "@/lib/cycle/messages";
 import { getDb } from "@/lib/db";
 import { outings, plusOnes } from "@/lib/db/schema";
 import { currentMember } from "@/lib/identity/guard";
@@ -108,14 +106,11 @@ export async function markBooked(
     .returning({ id: outings.id });
 
   if (claimed.length > 0) {
-    const place = await placeOf(outingId);
-    await pushToMembers(await everyoneIds(), {
-      title: `${place ?? "The table"} is booked`,
-      body: `${member.name} booked it${
-        outing.chosenDate ? ` for ${shortDate(outing.chosenDate)}` : ""
-      }${time ? ` at ${time}` : ""}, table for ${heads}.`,
-      tag: "booking",
-    });
+    await sendTapped(
+      "booked",
+      { ...outing, bookedAt: new Date(), bookedBy: member.id, bookedFor: heads, bookedTime: time },
+      { name: member.name, bookedFor: heads, time },
+    );
   }
 
   refresh(secret);
