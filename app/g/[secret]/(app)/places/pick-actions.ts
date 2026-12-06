@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db";
 import { draws, picks, type PriceTier } from "@/lib/db/schema";
 import { currentMember } from "@/lib/identity/guard";
 import { isFetchableUrl } from "@/lib/maps/parse";
+import { splitQuickAdd } from "@/lib/maps/quick-add";
 import { resolvePlaceLink } from "@/lib/maps/resolve";
 
 const TIERS: PriceTier[] = ["low", "medium", "high"];
@@ -29,9 +30,61 @@ export async function addPick(formData: FormData): Promise<AddResult> {
   if (!member) return { ok: false, error: "Pick your name first." };
 
   const secret = String(formData.get("secret") ?? "");
-  const typed = String(formData.get("name") ?? "").trim();
-  const link = String(formData.get("link") ?? "").trim();
-  const tier = String(formData.get("tier") ?? "");
+  const stored = await storePick(
+    member.id,
+    String(formData.get("name") ?? ""),
+    String(formData.get("link") ?? ""),
+    String(formData.get("tier") ?? ""),
+  );
+  if (!stored.ok) return stored;
+
+  revalidatePath(`/g/${secret}/places`);
+  revalidatePath(`/g/${secret}`);
+  return stored.note ? { ok: true, note: stored.note } : { ok: true };
+}
+
+export type QuickAddResult =
+  | { ok: true; pick: { id: string; name: string; tier: PriceTier } }
+  | { ok: false; error: string };
+
+/**
+ * The timeline's quick add: one field and a price.
+ *
+ * The field is a name, a pasted Maps link, or both shared together; tapping a
+ * price is the save. Everything after the split is the same as `addPick`.
+ */
+export async function quickAddPick(
+  secret: string,
+  text: string,
+  tier: PriceTier,
+): Promise<QuickAddResult> {
+  const member = await currentMember();
+  if (!member) return { ok: false, error: "Pick your name first." };
+  if (typeof text !== "string") {
+    return { ok: false, error: "Give it a name, or paste a link." };
+  }
+
+  const { name, link } = splitQuickAdd(text);
+  const stored = await storePick(member.id, name, link, String(tier));
+  if (!stored.ok) return stored;
+
+  revalidatePath(`/g/${secret}`);
+  revalidatePath(`/g/${secret}/places`);
+  return { ok: true, pick: stored.pick };
+}
+
+type Stored =
+  | { ok: true; pick: { id: string; name: string; tier: PriceTier }; note?: string }
+  | { ok: false; error: string };
+
+async function storePick(
+  memberId: string,
+  typedRaw: string,
+  linkRaw: string,
+  tier: string,
+): Promise<Stored> {
+  const typed = typedRaw.trim();
+  const link = linkRaw.trim();
 
   if (!TIERS.includes(tier as PriceTier)) {
     return { ok: false, error: "Pick cheap, middling or expensive." };
@@ -50,10 +103,10 @@ export async function addPick(formData: FormData): Promise<AddResult> {
     };
   }
 
-  await getDb()
+  const [row] = await getDb()
     .insert(picks)
     .values({
-      memberId: member.id,
+      memberId,
       name,
       tier: tier as PriceTier,
       rawLink: link || null,
@@ -64,17 +117,17 @@ export async function addPick(formData: FormData): Promise<AddResult> {
       lat: parsed?.lat ?? null,
       lng: parsed?.lng ?? null,
       externalPlaceId: parsed?.externalPlaceId ?? null,
-    });
+    })
+    .returning({ id: picks.id, name: picks.name, tier: picks.tier });
 
-  revalidatePath(`/g/${secret}/places`);
-
+  const pick = { id: row.id, name: row.name, tier: row.tier };
   if (link && !parsed) {
-    return { ok: true, note: "We couldn't read that link, so we kept your name." };
+    return { ok: true, pick, note: "We couldn't read that link, so we kept your name." };
   }
   if (parsed && !parsed.address) {
-    return { ok: true, note: "Google links don't carry an address. You can add one." };
+    return { ok: true, pick, note: "Google links don't carry an address. You can add one." };
   }
-  return { ok: true };
+  return { ok: true, pick };
 }
 
 /**
@@ -203,5 +256,6 @@ export async function removePick(
 
   await db.delete(picks).where(mine);
   revalidatePath(`/g/${secret}/places`);
+  revalidatePath(`/g/${secret}`);
   return { ok: true };
 }

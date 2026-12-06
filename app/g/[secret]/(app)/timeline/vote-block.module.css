@@ -1,0 +1,51 @@
+.vote {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+
+.heading {
+  font-family: var(--font-bricolage), var(--font-inter-tight), sans-serif;
+  font-weight: 700;
+  font-size: 1.1875rem;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  margin: 0 2px 10px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.choice {
+  min-height: 44px;
+  background: transparent;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  padding: 0 4px;
+  font-weight: 600;
+  font-size: var(--step--1);
+  color: var(--bone);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chosen {
+  background: var(--bone);
+  border-color: var(--bone);
+  color: var(--bone-ink);
+}
+
+.voted {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+
+.error {
+  font-size: 12px;
+  color: var(--amber);
+  margin: 4px 0 0;
+}

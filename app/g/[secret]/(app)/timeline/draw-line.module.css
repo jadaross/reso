@@ -1,0 +1,127 @@
+.line {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--step--1);
+  text-align: left;
+}
+
+button.line {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.line b {
+  color: var(--bone);
+  font-weight: 600;
+}
+
+/* Nothing in this month's tier yet. */
+.warn {
+  border-color: var(--amber);
+}
+
+.link {
+  color: var(--amber);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.quiet {
+  color: var(--muted);
+  font-size: var(--step--1);
+  margin: -6px 0 12px;
+}
+
+.tiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tier {
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  padding: 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tier b {
+  display: block;
+  font-family: var(--font-bricolage), var(--font-inter-tight), sans-serif;
+  font-size: var(--step-2);
+  color: var(--bone);
+}
+
+.tierOn {
+  border-color: var(--amber);
+}
+
+.section {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 16px 0 4px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.rowName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rowName small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.remove {
+  min-height: 44px;
+  padding: 0 4px;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+
+.none {
+  color: var(--muted);
+  margin: 0;
+  padding: 8px 0;
+}
+
+.error {
+  color: var(--amber);
+  font-size: var(--step--1);
+  margin: 6px 0 0;
+}
