@@ -1,0 +1,146 @@
+.lede {
+  margin: -6px 0 14px;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--field);
+}
+
+.n {
+  font-family: var(--font-bricolage), var(--font-inter-tight), system-ui, sans-serif;
+  font-weight: 700;
+  font-size: var(--step-2);
+  line-height: 1;
+  color: var(--amber);
+  align-self: start;
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.text b {
+  font-weight: 600;
+  font-size: var(--step-0);
+  line-height: 1.25;
+}
+
+.text span {
+  color: var(--muted);
+  font-size: var(--step--1);
+  line-height: 1.4;
+}
+
+.pic {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.day {
+  width: 26px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--raised);
+  font-size: 11px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.day i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--bone-ink);
+}
+
+.day.on {
+  background: var(--bone);
+  color: var(--bone-ink);
+  font-weight: 600;
+}
+
+.pill {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--bone-ink);
+  background: var(--amber);
+  border-radius: 999px;
+  padding: 5px 9px;
+}
+
+.ticket {
+  display: grid;
+  font-family: var(--font-bricolage), var(--font-inter-tight), system-ui, sans-serif;
+  font-weight: 700;
+  font-size: var(--step-0);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--bone-ink);
+  background: var(--bone);
+  border-radius: 6px;
+  padding: 6px 9px;
+  white-space: nowrap;
+}
+
+.ticket small {
+  font-family: var(--font-inter-tight), system-ui, sans-serif;
+  font-weight: 400;
+  font-size: 10px;
+  letter-spacing: 0;
+  color: var(--bone-quiet);
+}
+
+.stars {
+  color: var(--amber);
+  font-size: 14px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.foot {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.done {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--hairline-strong);
+  font-weight: 600;
+  color: var(--bone);
+  background: transparent;
+  cursor: pointer;
+}
+
+.done:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}

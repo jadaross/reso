@@ -614,14 +614,6 @@
   text-align: center;
 }
 
-.how {
-  margin: 0;
-  padding-left: 20px;
-  display: grid;
-  gap: 10px;
-  font-size: var(--step-0);
-}
-
 /* ---------------------------------------------------------- notify card */
 
 .notify {

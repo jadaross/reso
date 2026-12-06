@@ -25,7 +25,7 @@ import { TodayLine } from "./timeline/timeline-today";
  * The timeline: one scroll of months in calendar order, today in the middle.
  *
  * Past dinners above the line (earlier years folded, a band with the top three
- * at the start of each year shown), any dinner you went to and have not rated
+ * at the start of each finished year), any dinner you went to and have not rated
  * just above it, then the amber line, then this month's ticket, next month open
  * for nights, and every month after for a year.
  */
@@ -172,11 +172,22 @@ function PastYearBody({
 }) {
   const podium = data.podiums.get(year.year) ?? [];
   const dinners = year.count === 1 ? "1 dinner" : `${year.count} dinners`;
+  // The year's wrap-up only once the year is over. While it is still going the
+  // band would sit straight above the same few dinners it summarises.
+  if (current) {
+    return (
+      <>
+        {year.outings.map((outing) => (
+          <PastMonth key={outing.id} outing={outing} data={data} secret={secret} rate={false} />
+        ))}
+      </>
+    );
+  }
   return (
     <>
       <div className={t.band}>
         <div className={t.bandYear}>{year.year}</div>
-        <div className={t.quiet}>{current ? `${dinners} so far` : dinners}</div>
+        <div className={t.quiet}>{dinners}</div>
         {podium.length ? (
           <ol className={t.podium}>
             {podium.map((place, index) => (
