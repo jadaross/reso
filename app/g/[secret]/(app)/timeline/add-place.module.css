@@ -1,0 +1,140 @@
+/* The floating add button: a pill at rest, a round "+" while the page moves. */
+.fab {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  min-width: 48px;
+  padding: 0 18px 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--amber);
+  color: var(--bone-ink);
+  font-weight: 700;
+  font-size: var(--step-0);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.55);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: padding 0.18s ease-out;
+}
+
+.fab[hidden] {
+  display: none;
+}
+
+.fab > span:first-child {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.fabLabel {
+  display: inline-block;
+  max-width: 8em;
+  margin-left: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 1;
+  transition:
+    max-width 0.18s ease-out,
+    margin-left 0.18s ease-out,
+    opacity 0.12s ease-out;
+}
+
+.mini {
+  padding: 0;
+}
+
+.mini .fabLabel {
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fab,
+  .fabLabel {
+    transition: none;
+  }
+}
+
+/* Quick add: one field, three prices. */
+.quick {
+  display: grid;
+  gap: 10px;
+}
+
+.field {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  background: var(--field);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  padding: 11px 12px;
+  color: var(--bone);
+  font: inherit;
+  font-size: 16px;
+}
+
+.field::placeholder {
+  color: var(--muted);
+}
+
+.prices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.price {
+  min-height: 48px;
+  border: none;
+  border-radius: 10px;
+  background: var(--amber);
+  color: var(--bone-ink);
+  font-weight: 700;
+  font-size: var(--step-1);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.price:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.error {
+  color: var(--amber);
+  font-size: var(--step--1);
+  margin: 0;
+}
+
+/* Toast: above the add button and any sheet, clear of the home indicator. */
+.toastSlot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.toast {
+  max-width: 100%;
+  background: var(--bone);
+  color: var(--bone-ink);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-weight: 600;
+  font-size: var(--step--1);
+  text-align: center;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.45);
+}
