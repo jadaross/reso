@@ -231,3 +231,33 @@
   letter-spacing: 0;
   margin-left: 6px;
 }
+
+.back {
+  display: inline-block;
+  color: var(--amber);
+  font-size: var(--step--1);
+  text-decoration: none;
+  padding: 8px 0;
+}
+
+/* A row that opens another Admin screen. */
+.link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--bone);
+  text-decoration: none;
+}
+
+.link small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.link > span:last-child {
+  color: var(--amber);
+}

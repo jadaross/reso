@@ -11,6 +11,8 @@ import {
   openOuting,
 } from "@/lib/cycle/month-view";
 import { stablePick, tierBaseline, tierMark } from "@/lib/cycle/override";
+import { loadReminderSettings } from "@/lib/cycle/reminder-settings";
+import { REMINDERS, isEnabled } from "@/lib/cycle/reminders";
 import { rotaFor, votesFor } from "@/lib/cycle/vote";
 import { getDb } from "@/lib/db";
 import { availability, draws, members, picks, type Outing } from "@/lib/db/schema";
@@ -61,7 +63,14 @@ export default async function AdminPage({
   const archived = everyone
     .filter((person) => person.archivedAt !== null)
     .map(({ id, name }) => ({ id, name }));
-  const panelOutings = await Promise.all(outings.map(describe));
+  const [panelOutings, settings] = await Promise.all([
+    Promise.all(outings.map(describe)),
+    loadReminderSettings(),
+  ]);
+  const reminders = {
+    on: REMINDERS.filter((reminder) => isEnabled(reminder.kind, settings)).length,
+    total: REMINDERS.length,
+  };
 
   return (
     <>
@@ -71,6 +80,7 @@ export default async function AdminPage({
         people={people}
         archived={archived}
         outings={panelOutings}
+        reminders={reminders}
       />
     </>
   );

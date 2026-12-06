@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { monthName } from "@/lib/cycle/announcement";
@@ -57,11 +58,13 @@ export type PanelProps = {
   /** The settled dinner first, then the open month. */
   outings: PanelOuting[];
   archived: { id: string; name: string }[];
+  /** How many reminders are switched on, of how many. */
+  reminders: { on: number; total: number };
 };
 
 const STATUS_WORD = { open: "open", announced: "settled", done: "done" } as const;
 
-export function Panel({ secret, people, outings, archived }: PanelProps) {
+export function Panel({ secret, people, outings, archived, reminders }: PanelProps) {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -283,6 +286,19 @@ export function Panel({ secret, people, outings, archived }: PanelProps) {
         </section>
         );
       })}
+
+      <section className={styles.section}>
+        <h2 className={styles.heading}>Messages</h2>
+        <Link href={`/g/${secret}/admin/reminders`} className={styles.link}>
+          <span>
+            Reminders
+            <small>
+              {reminders.on} of {reminders.total} on
+            </small>
+          </span>
+          <span aria-hidden="true">&rsaquo;</span>
+        </Link>
+      </section>
 
       <section className={styles.section}>
         <h2 className={styles.heading}>Tell everyone</h2>
