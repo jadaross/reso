@@ -43,6 +43,13 @@
       "when": 1793732034971,
       "tag": "0005_chosen_date_pin",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796590677356,
+      "tag": "0006_reminders_and_booked_time",
+      "breakpoints": true
     }
   ]
 }

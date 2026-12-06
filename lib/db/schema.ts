@@ -192,6 +192,8 @@ export const outings = pgTable("outings", {
     onDelete: "set null",
   }),
   bookedFor: integer("booked_for"),
+  /** The time the table is booked for, as "19:30". Null when booked without one. */
+  bookedTime: text("booked_time"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -362,6 +364,23 @@ export const sentMessages = pgTable(
   },
   (t) => [unique("sent_messages_outing_kind_key").on(t.outingId, t.kind)],
 );
+
+/**
+ * The Admin's say over each reminder in the message calendar.
+ *
+ * One row per kind the Admin has touched. No row means the kind runs with its
+ * default on/off and the wording in lib/cycle/messages.ts. Title and body, when
+ * set, replace that wording; placeholders like {month} and {place} are filled in.
+ */
+export const reminderSettings = pgTable("reminder_settings", {
+  kind: text("kind").primaryKey(),
+  enabled: boolean("enabled").notNull(),
+  title: text("title"),
+  body: text("body"),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
 
 export const membersRelations = relations(members, ({ many }) => ({
   picks: many(picks),

@@ -22,6 +22,8 @@ A written v1 spec for Reso — the monthly restaurant-draw site for one London f
 
 - 2026-11-03: a six-persona usability walkthrough (report: https://claude.ai/artifact/CeK9ShhFPxMHFdYoZ1nPAG) produced build tickets 20–35 in `issues/`. Frontier: 32, 35. Ticket 20 is done: a Price Tier reads £, ££, or £££ on every screen. Ticket 21 is done: the header slot shows the current Outing's month and price on every tab. Ticket 22 is done: the Dinner ticket shows who is going as chips, with Going and Can't make it. Ticket 26 is done: Dates opens on the month that still needs a tap. Ticket 30 is done. Ticket 31 is done: an Admin override names what the rota or the vote decided, and can be cleared. Ticket 34 is done: Return saves a Rating's Note, a saved Rating collapses to one line, and only a Member in the Visit's attendance is asked.
 
+- 2026-12-06: Jada chose redesign option B, "today in the middle", after three rounds of mockups and a clickable prototype (https://claude.ai/artifact/QrpyocQVXTcEVWHzdQ2mPC). Tickets 36–42 rebuild the app as one timeline and hand every reminder to the Admin. Migration 0006 adds reminder_settings and outings.booked_time.
+
 ## Decisions so far
 
 <!-- one line per closed ticket: gist, then link for the detail -->

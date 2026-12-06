@@ -429,7 +429,7 @@ export async function unbook(secret: string, outingId: string): Promise<AdminRes
 
   const cleared = await getDb()
     .update(outings)
-    .set({ bookedAt: null, bookedBy: null, bookedFor: null })
+    .set({ bookedAt: null, bookedBy: null, bookedFor: null, bookedTime: null })
     .where(and(eq(outings.id, outingId), eq(outings.status, "announced")))
     .returning({ id: outings.id });
 

@@ -85,6 +85,7 @@ export async function setPlusOne(
 export async function markBooked(
   secret: string,
   outingId: string,
+  table: { time?: string; size?: number } = {},
 ): Promise<GoingResult> {
   const member = await currentMember();
   if (!member) return { ok: false, error: "Tap your name first." };
@@ -93,11 +94,16 @@ export async function markBooked(
   if (!outing) return { ok: false, error: "That month can't be changed now." };
   if (outing.bookedAt) return { ok: true, note: "Already marked as booked." };
 
-  const heads = await currentHeadcount(outing);
+  const counted = await currentHeadcount(outing);
+  const heads =
+    Number.isInteger(table.size) && table.size! >= 1 && table.size! <= 40
+      ? table.size!
+      : counted;
+  const time = table.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(table.time) ? table.time : null;
 
   const claimed = await getDb()
     .update(outings)
-    .set({ bookedAt: new Date(), bookedBy: member.id, bookedFor: heads })
+    .set({ bookedAt: new Date(), bookedBy: member.id, bookedFor: heads, bookedTime: time })
     .where(and(eq(outings.id, outingId), isNull(outings.bookedAt)))
     .returning({ id: outings.id });
 
@@ -107,7 +113,7 @@ export async function markBooked(
       title: `${place ?? "The table"} is booked`,
       body: `${member.name} booked it${
         outing.chosenDate ? ` for ${shortDate(outing.chosenDate)}` : ""
-      }, table for ${heads}.`,
+      }${time ? ` at ${time}` : ""}, table for ${heads}.`,
       tag: "booking",
     });
   }
