@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { shortDate } from "@/lib/cycle/announcement";
 import { calendarGrid, type DayString, type MonthString } from "@/lib/cycle/dates";
@@ -8,7 +8,7 @@ import {
   bestNight,
   freeWithMine,
   listNames,
-  namesOn,
+  nightsInfo,
   notInYet,
   RING_FROM,
   waitingLine,
@@ -84,20 +84,28 @@ export function NightsCard({
     });
   }
 
+  // A tapped day is shown on its own line for a moment, then the line goes
+  // back to just the best night, so a phone never keeps an old tap up.
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (tapTimer.current) clearTimeout(tapTimer.current);
+  }, []);
+
   function toggle(day: DayString) {
     const next = new Set(mine);
     if (next.has(day)) next.delete(day);
     else next.add(day);
     setMine(next);
     setShown(day);
+    if (tapTimer.current) clearTimeout(tapTimer.current);
+    tapTimer.current = setTimeout(() => setShown(null), 3000);
     send([...next].sort());
   }
 
   const merged = freeWithMine(month, free, me, mine);
   const best = bestNight(month, merged);
   const ring = best && best.count >= RING_FROM ? best.day : null;
-  const focus = shown ?? best?.day ?? null;
-  const who = focus ? namesOn(focus, merged, people) : [];
+  const info = nightsInfo(best, shown, merged, people);
   const ask = open && mine.size === 0;
 
   return (
@@ -148,14 +156,19 @@ export function NightsCard({
         })}
       </div>
 
-      {(focus && who.length > 0) || open || failed ? (
+      {info.best || info.looking || open || failed ? (
         <div className={styles.info} aria-live="polite">
-          {focus && who.length > 0 ? (
+          {info.best ? (
             <div>
-              <b>{shortDate(focus)}</b>
-              {focus === best?.day ? " · best so far" : null}
+              Best so far: <b>{shortDate(info.best.day)}</b>
               <br />
-              <span className={styles.names}>{listNames(who)}</span>
+              <span className={styles.names}>{listNames(info.best.names)}</span>
+            </div>
+          ) : null}
+          {info.looking ? (
+            <div className={styles.looking}>
+              {shortDate(info.looking.day)}:{" "}
+              {info.looking.names.length ? listNames(info.looking.names) : "nobody yet"}
             </div>
           ) : null}
           {open ? (

@@ -77,7 +77,12 @@
 
 /* The night that leads, once two or more are free. */
 .best {
-  box-shadow: inset 0 0 0 2px var(--amber);
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
+.looking {
+  color: var(--muted);
 }
 
 .past {

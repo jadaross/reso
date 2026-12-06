@@ -6,6 +6,7 @@ import {
   freeWithMine,
   listNames,
   namesOn,
+  nightsInfo,
   notInYet,
   waitingLine,
 } from "./nights";
@@ -94,5 +95,32 @@ describe("who is free, and who is not in yet", () => {
       waitingLine(["Jack", "Scotty", "Sophie"]),
       "Not in yet: Jack, Scotty and Sophie",
     );
+  });
+});
+
+describe("nightsInfo", () => {
+  const people = [
+    { id: "a", name: "Jada" },
+    { id: "b", name: "Lottie" },
+    { id: "c", name: "Sienna" },
+  ];
+  const free = { "2027-01-22": ["a", "b"], "2027-01-23": ["a"] };
+
+  it("names the ringed night as the best, never a day you are just looking at", () => {
+    const best = bestNight("2027-01-01", free);
+    const info = nightsInfo(best, "2027-01-23", free, people);
+    assert.deepEqual(info.best, { day: "2027-01-22", names: ["Jada", "Lottie"] });
+    assert.deepEqual(info.looking, { day: "2027-01-23", names: ["Jada"] });
+  });
+
+  it("calls nothing the best until two people share a night, matching the ring", () => {
+    const lone = { "2027-01-23": ["a"] };
+    const info = nightsInfo(bestNight("2027-01-01", lone), null, lone, people);
+    assert.equal(info.best, null);
+  });
+
+  it("does not repeat the best night as the day you are looking at", () => {
+    const info = nightsInfo(bestNight("2027-01-01", free), "2027-01-22", free, people);
+    assert.equal(info.looking, null);
   });
 });

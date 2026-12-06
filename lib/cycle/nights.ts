@@ -51,6 +51,32 @@ export function bestNight(
 /** The ring goes on the best night only once it is a night for more than one. */
 export const RING_FROM = 2;
 
+/**
+ * What the line under the grid says.
+ *
+ * Two separate things, so they can never be mistaken for each other: the night
+ * that leads (only once it is ringed, and always the ringed night), and the day
+ * the viewer is pointing at or just tapped, which never claims to be the best.
+ */
+export function nightsInfo(
+  best: { day: DayString; count: number } | null,
+  looking: DayString | null,
+  free: FreeByDay,
+  people: readonly Person[],
+): {
+  best: { day: DayString; names: string[] } | null;
+  looking: { day: DayString; names: string[] } | null;
+} {
+  const leads = best && best.count >= RING_FROM ? best.day : null;
+  return {
+    best: leads ? { day: leads, names: namesOn(leads, free, people) } : null,
+    looking:
+      looking && looking !== leads
+        ? { day: looking, names: namesOn(looking, free, people) }
+        : null,
+  };
+}
+
 /** Names of the people free on a day, in the Group's order. */
 export function namesOn(day: DayString, free: FreeByDay, people: readonly Person[]): string[] {
   const ids = new Set(free[day] ?? []);
