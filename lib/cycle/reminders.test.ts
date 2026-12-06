@@ -21,6 +21,13 @@ import {
   type OutingState,
   type ReminderSetting,
 } from "./reminders";
+import {
+  calendarFile,
+  calendarFileName,
+  escapeText,
+  foldLine,
+  localStamp,
+} from "./reminders-calendar";
 
 // January 2027's Outing: opens 1 Dec, Close Day 22 Dec.
 const open: OutingState = {
@@ -330,5 +337,47 @@ describe("who hears it", () => {
   it("averages the stars to one place", () => {
     assert.equal(averageStars([4, 5, 4, 5, 4]), 4.4);
     assert.equal(averageStars([]), null);
+  });
+});
+
+describe("the calendar file", () => {
+  const dinner = {
+    outingId: "0b9c3c1e-1111-4222-8333-444455556666",
+    month: "2027-01-01",
+    chosenDate: "2027-01-16",
+    time: "19:30",
+    summary: "Kiln",
+    location: "Kiln, 58 Brewer St, London",
+    description: "January: Kiln — Saturday 16 January. 6 of us.",
+  };
+
+  it("is one three-hour event in London time", () => {
+    const ics = calendarFile(dinner, new Date("2026-12-06T10:00:00Z"));
+    assert.match(ics, /DTSTART;TZID=Europe\/London:20270116T193000\r\n/);
+    assert.match(ics, /DTEND;TZID=Europe\/London:20270116T223000\r\n/);
+    assert.match(ics, /TZID:Europe\/London/);
+    assert.equal(ics.match(/BEGIN:VEVENT/g)?.length, 1);
+    assert.match(ics, /LOCATION:Kiln\\, 58 Brewer St\\, London/);
+  });
+
+  it("runs past midnight when it starts late", () => {
+    assert.equal(localStamp("2027-01-31", "22:00", 3), "20270201T010000");
+  });
+
+  it("assumes half seven when no time was booked", () => {
+    assert.match(
+      calendarFile({ ...dinner, time: null }),
+      /DTSTART;TZID=Europe\/London:20270116T193000/,
+    );
+  });
+
+  it("escapes text and folds long lines", () => {
+    assert.equal(escapeText("a;b,c\\d\ne"), "a\\;b\\,c\\\\d\\ne");
+    const folded = foldLine(`DESCRIPTION:${"x".repeat(200)}`);
+    for (const line of folded.split("\r\n")) assert.ok(line.length <= 75);
+  });
+
+  it("is named for the month", () => {
+    assert.equal(calendarFileName("2027-01-01"), "reso-2027-01.ics");
   });
 });
