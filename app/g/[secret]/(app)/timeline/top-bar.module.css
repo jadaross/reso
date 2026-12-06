@@ -1,0 +1,126 @@
+/*
+ * Sticky to the top of the window. The body carries the notch inset as padding;
+ * the bar pulls itself up over that padding and puts it back inside, so once
+ * stuck it still clears the status bar.
+ */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding: calc(env(safe-area-inset-top, 0px) + 6px) max(16px, env(safe-area-inset-right, 0px)) 6px
+    max(16px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(var(--field) 75%, transparent);
+}
+
+.now {
+  position: relative;
+  isolation: isolate;
+  min-height: 44px;
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 0 12px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bone);
+}
+
+/* The visible pill sits inside a 44px target. */
+.now::after {
+  content: "";
+  position: absolute;
+  inset: 8px 0;
+  border: 1px solid var(--hairline-strong);
+  background: var(--raised);
+  border-radius: 999px;
+  z-index: -1;
+}
+
+.q {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.now + .q {
+  margin-left: 0;
+}
+
+.q span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--hairline-strong);
+}
+
+.menuWrap {
+  position: relative;
+}
+
+.me {
+  min-height: 44px;
+  background: none;
+  border: 0;
+  padding: 0 0 0 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--bone);
+}
+
+.caret {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 35;
+  min-width: 170px;
+  background: var(--raised);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.55);
+  overflow: hidden;
+}
+
+.menu > * {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  padding: 11px 14px;
+  font-size: 14px;
+  background: none;
+  border: 0;
+  color: var(--bone);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu > * + * {
+  border-top: 1px solid var(--hairline);
+}
+
+.menu > :focus-visible {
+  outline-offset: -2px;
+}
