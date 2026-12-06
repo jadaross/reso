@@ -15,7 +15,7 @@ only, "Closes Sun 22 Nov" on the right. No "Opens" dates anywhere.
 
 **Blocked by:** 37, 38, 39, 40, 41 are its cards; build them alongside.
 
-**Status:** in progress
+**Status:** done (2026-12-06)
 
 - [ ] The Dinner, Dates, Places, Past, Free and Settings routes redirect to the timeline; the tab bar is gone
 - [ ] Card order is calendar order with exactly one today line; the page opens on it

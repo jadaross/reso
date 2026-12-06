@@ -15,4 +15,8 @@
 - .ics route: GET /g/[secret]/calendar/[outingId].ics, text/calendar, one VEVENT in Europe/London,
   3 hours long, location = place + area. Only for a Member with a valid identity cookie.
 
-**Status:** in progress
+**Status:** done (2026-12-06)
+
+**Known gap:** "Can't make it" from someone with no nights marked shows until reload, then they
+return to "Not said". Going is stored as being free on the chosen night, so a lasting "can't"
+needs its own stored answer (a schema change). Left for a follow-up.

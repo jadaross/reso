@@ -7,4 +7,4 @@
 - At the top of each past year: a band with the year, "N dinners so far" and the top three by
   average. Earlier years collapse to one row "2025 · 11 dinners · Show".
 
-**Status:** in progress
+**Status:** done (2026-12-06)

@@ -14,4 +14,4 @@ already moves into the month's Availability when its Outing opens.
 - No Every Fri / Sat / Sun buttons. Days already past are dimmed and inert.
 - The month after next carries the Month Vote inline: £, ££, £££, Party, and "2 of 6 voted".
 
-**Status:** in progress
+**Status:** done (2026-12-06)

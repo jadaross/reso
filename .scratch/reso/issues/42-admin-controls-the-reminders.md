@@ -38,4 +38,4 @@ placeholders are left out. All timed kinds fire from the 9am daily cron (Hobby a
 
 The Admin's free-text "note to everyone" stays in Admin as it is.
 
-**Status:** in progress
+**Status:** done (2026-12-06)

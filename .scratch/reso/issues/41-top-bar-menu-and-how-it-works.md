@@ -8,4 +8,4 @@
   with the existing device-setup flow (install to Home Screen on iPhone first). Dismissible;
   it never comes back on that Device once subscribed or dismissed.
 
-**Status:** in progress
+**Status:** done (2026-12-06)

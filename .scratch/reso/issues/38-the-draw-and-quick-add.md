@@ -13,4 +13,4 @@
 - A floating "+ Add a place" button, bottom right, opens the same quick add in a sheet. It
   shrinks to a round "+" while the timeline scrolls and grows back about 0.7s after scrolling stops.
 
-**Status:** in progress
+**Status:** done (2026-12-06)
