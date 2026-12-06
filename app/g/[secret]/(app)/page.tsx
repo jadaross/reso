@@ -1,183 +1,220 @@
-import { asc, count, eq, isNull } from "drizzle-orm";
+import { asc, isNull } from "drizzle-orm";
 
-import Link from "next/link";
-
-import { InstallBanner, NotificationsSetup } from "@/components/device-setup";
-import { monthName } from "@/lib/cycle/announcement";
-import { addMonths, todayInLondon } from "@/lib/cycle/dates";
-import { openMonthLine, tappedChip } from "@/lib/cycle/doors";
-import {
-  announcedOuting,
-  latestDoneOuting,
-  loadMonthView,
-  loadReveal,
-  loadVisits,
-  openOuting,
-  type MonthView,
-} from "@/lib/cycle/month-view";
-import { isSettled, loadVote, rotaFor, voteMonthFor } from "@/lib/cycle/vote";
+import { monthName, shortDate } from "@/lib/cycle/announcement";
+import { closeDayFor, todayInLondon, type MonthString } from "@/lib/cycle/dates";
+import type { PastYear, TimelineOuting } from "@/lib/cycle/timeline";
+import { loadTimeline, type TimelineData } from "@/lib/cycle/timeline-load";
+import { formatPriceTier } from "@/lib/cycle/tier";
 import { getDb } from "@/lib/db";
-import { members, outings, picks } from "@/lib/db/schema";
+import { members } from "@/lib/db/schema";
 import { currentMember } from "@/lib/identity/guard";
 
 import { claimNameForm } from "./actions";
 import styles from "./page.module.css";
-import { Rate } from "./rate";
-import { Reveal } from "./reveal";
-import { Vote } from "./vote";
+import { AddPlaceButton } from "./timeline/add-place";
+import { DrawLine } from "./timeline/draw-line";
+import { MonthNights } from "./timeline/month-nights";
+import { NotifyCard } from "./timeline/notify-card";
+import { PastCard } from "./timeline/past-card";
+import { PastYearFold } from "./timeline/past-year";
+import { TicketCard } from "./timeline/ticket-card";
+import t from "./timeline/timeline.module.css";
+import { TodayLine } from "./timeline/timeline-today";
 
 /**
- * Dinner: the ticket, then the open month's ask, then Places, Past and the vote.
+ * The timeline: one scroll of months in calendar order, today in the middle.
  *
- * The ask sits directly under the ticket's controls, so it is on screen before
- * a rating or anything else that wants a tap.
+ * Past dinners above the line (earlier years folded, a band with the top three
+ * at the start of each year shown), any dinner you went to and have not rated
+ * just above it, then the amber line, then this month's ticket, next month open
+ * for nights, and every month after for a year.
  */
-export default async function GroupHome({
+export default async function Timeline({
   params,
 }: {
   params: Promise<{ secret: string }>;
 }) {
   const { secret } = await params;
   const member = await currentMember();
-
   if (!member) return <PickYourName secret={secret} />;
 
   const today = todayInLondon();
-  const [open, announced, done, vote, placeCounts, dinners] = await Promise.all([
-    openOuting(),
-    announcedOuting(),
-    latestDoneOuting(),
-    loadVoteBlock(member.id),
-    getDb()
-      .select({ memberId: picks.memberId })
-      .from(picks),
-    getDb()
-      .select({ n: count() })
-      .from(outings)
-      .where(eq(outings.status, "done")),
-  ]);
-
-  // The last dinner stays on this screen for a few weeks, but only as a question:
-  // a Member in the Visit's attendance who has not scored it yet is asked to.
-  // Everyone's scores, and your own once given, live on Past.
-  const recentId =
-    done?.chosenDate && daysAgo(done.chosenDate, today) <= 21 ? done.id : null;
-  const [view, visits] = await Promise.all([
-    open ? loadMonthView(open, member.id) : Promise.resolve(null),
-    recentId ? loadVisits() : Promise.resolve(null),
-  ]);
-  const recentVisit = visits?.find((visit) => visit.outingId === recentId) ?? null;
-  const attended = recentVisit?.attendees.includes(member.id) ?? false;
-  const mine = recentVisit?.ratings.find((row) => row.memberId === member.id) ?? null;
-  const nothingSettled = !announced;
-
-  const nextMonth = open?.month ?? (announced ? addMonths(announced.month, 1) : null);
-  const strip = view ? <OpenMonthStrip secret={secret} view={view} /> : null;
+  const data = await loadTimeline({ memberId: member.id, today });
+  const { timeline } = data;
+  const thisYear = Number(today.slice(0, 4));
 
   return (
+    <div className={t.list}>
+      {timeline.earlier.map((year) => (
+        <PastYearFold key={year.year} year={year.year} count={year.count}>
+          <PastYearBody year={year} data={data} secret={secret} current={false} />
+        </PastYearFold>
+      ))}
+
+      {timeline.shown.map((year) => (
+        <PastYearBody
+          key={year.year}
+          year={year}
+          data={data}
+          secret={secret}
+          current={year.year === thisYear}
+        />
+      ))}
+
+      {timeline.rate.map((outing) => (
+        <PastMonth key={outing.id} outing={outing} data={data} secret={secret} rate />
+      ))}
+
+      <TodayLine label={shortDate(today)} />
+      <NotifyCard />
+
+      {timeline.ahead.map((entry) => {
+        if (entry.type === "year") {
+          return (
+            <div key={`y${entry.year}`} className={t.yearLabel}>
+              {entry.year}
+            </div>
+          );
+        }
+        if (entry.type === "ticket") {
+          const ticket = data.tickets.get(entry.outing.id);
+          return (
+            <section key={entry.outing.id} className={t.month}>
+              <MonthHead month={entry.outing.month} data={data} outing={entry.outing} />
+              {ticket ? (
+                ticket.chosenDate && (ticket.kind === "party" || ticket.place) ? (
+                  <TicketCard
+                    data={ticket}
+                    today={today}
+                    secret={secret}
+                    viewerName={member.name}
+                  />
+                ) : (
+                  <div className={t.empty}>
+                    {ticket.chosenDate ? (
+                      <>
+                        <strong>{shortDate(ticket.chosenDate)} works for most of you.</strong>
+                        Nothing was in the {formatPriceTier(ticket.tier)} draw.
+                      </>
+                    ) : (
+                      <strong>Nobody put any nights in.</strong>
+                    )}
+                  </div>
+                )
+              ) : null}
+            </section>
+          );
+        }
+        return (
+          <section key={entry.month} className={t.month}>
+            <MonthHead
+              month={entry.month}
+              data={data}
+              outing={entry.outing}
+              right={entry.open ? `Closes ${shortDate(closeDayFor(entry.month))}` : undefined}
+            />
+            <MonthNights
+              secret={secret}
+              month={entry.month}
+              memberId={member.id}
+              today={today}
+              open={entry.open}
+              vote={entry.vote}
+            />
+            {entry.open ? (
+              <DrawLine secret={secret} month={entry.month} memberId={member.id} />
+            ) : null}
+          </section>
+        );
+      })}
+
+      <AddPlaceButton secret={secret} />
+    </div>
+  );
+}
+
+function MonthHead({
+  month,
+  data,
+  outing,
+  right,
+}: {
+  month: MonthString;
+  data: TimelineData;
+  outing: TimelineOuting | null;
+  right?: string;
+}) {
+  const facts = outing ? data.tiers.get(outing.id) : undefined;
+  const price = facts
+    ? facts.kind === "party"
+      ? "Dinner party"
+      : formatPriceTier(facts.tier)
+    : null;
+  return (
+    <h2 className={t.head}>
+      <span className={t.headName}>{monthName(month)}</span>
+      {price ? <span className={t.headTier}>{price}</span> : null}
+      {right ? <span className={t.headRight}>{right}</span> : null}
+    </h2>
+  );
+}
+
+function PastYearBody({
+  year,
+  data,
+  secret,
+  current,
+}: {
+  year: PastYear;
+  data: TimelineData;
+  secret: string;
+  current: boolean;
+}) {
+  const podium = data.podiums.get(year.year) ?? [];
+  const dinners = year.count === 1 ? "1 dinner" : `${year.count} dinners`;
+  return (
     <>
-      <InstallBanner />
-      {announced ? (
-        <Reveal
-          data={await loadReveal(announced, member.id)}
-          secret={secret}
-          isAdmin={member.isAdmin}
-          underControls={strip}
-        />
-      ) : nothingSettled && done && !open ? (
-        <Reveal
-          data={await loadReveal(done, member.id)}
-          secret={secret}
-          isAdmin={member.isAdmin}
-        />
-      ) : (
-        strip
-      )}
-
-      {recentVisit && attended && !mine ? (
-        <Rate
-          secret={secret}
-          outingId={recentVisit.outingId}
-          place={
-            recentVisit.place ??
-            (recentVisit.kind === "party" ? "the dinner party" : monthName(recentVisit.month))
-          }
-          existing={null}
-        />
-      ) : null}
-
-      <nav className={styles.doors} aria-label="What's next">
-        {view ? null : (
-          <Link href={`/g/${secret}/dates`} className={styles.door}>
-            <strong>Your dates</strong>
-            <span>
-              {nextMonth
-                ? `${monthName(nextMonth)} opens on the 1st. Fill in the year ahead.`
-                : "Fill in the year ahead."}
-            </span>
-          </Link>
-        )}
-
-        <Link href={`/g/${secret}/places`} className={styles.door}>
-          <strong>Add a place</strong>
-          <span>
-            {placeCounts.length === 0
-              ? "The list is empty"
-              : `${placeCounts.length} on the list`}
-            {" · "}
-            {placeCounts.filter((row) => row.memberId === member.id).length} yours
-          </span>
-        </Link>
-
-        <Link href={`/g/${secret}/past`} className={styles.door}>
-          <strong>Past dinners</strong>
-          <span>
-            {dinners[0]?.n
-              ? `${dinners[0].n} so far${attended && !mine ? " · one needs your score" : ""}`
-              : "None yet"}
-          </span>
-        </Link>
-
-        {vote ? <Vote secret={secret} view={vote} me={member.name} /> : null}
-      </nav>
-
-      <NotificationsSetup secret={secret} />
+      <div className={t.band}>
+        <div className={t.bandYear}>{year.year}</div>
+        <div className={t.quiet}>{current ? `${dinners} so far` : dinners}</div>
+        {podium.length ? (
+          <ol className={t.podium}>
+            {podium.map((place, index) => (
+              <li key={place.outingId}>
+                <b>{index + 1}</b>
+                <span>{place.place}</span>
+                <small>★ {place.average.toFixed(1)}</small>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+      </div>
+      {year.outings.map((outing) => (
+        <PastMonth key={outing.id} outing={outing} data={data} secret={secret} rate={false} />
+      ))}
     </>
   );
 }
 
-/** Dates' open month. The hash matches the id on that screen. */
-function OpenMonthStrip({ secret, view }: { secret: string; view: MonthView }) {
-  const quiet = view.mine.size > 0;
+function PastMonth({
+  outing,
+  data,
+  secret,
+  rate,
+}: {
+  outing: TimelineOuting;
+  data: TimelineData;
+  secret: string;
+  rate: boolean;
+}) {
+  const past = data.past.get(outing.id);
+  if (!past) return null;
   return (
-    <Link
-      href={`/g/${secret}/dates#open-month`}
-      className={quiet ? styles.strip : `${styles.strip} ${styles.stripHot}`}
-    >
-      <span>
-        {openMonthLine({
-          month: view.month,
-          tier: view.tier,
-          kind: view.kind,
-          closeDay: view.closeDay,
-        })}
-      </span>
-      <span className={styles.chip}>{tappedChip(view.mine.size)}</span>
-    </Link>
+    <section className={t.month}>
+      <MonthHead month={outing.month} data={data} outing={outing} />
+      <PastCard data={past} secret={secret} rate={rate && !past.mine} />
+    </section>
   );
-}
-
-function daysAgo(day: string, today: string): number {
-  const then = new Date(`${day}T00:00:00Z`).getTime();
-  const now = new Date(`${today}T00:00:00Z`).getTime();
-  return Math.round((now - then) / 86_400_000);
-}
-
-/** The vote on the month after next, or null once that month has an Outing. */
-async function loadVoteBlock(memberId: string) {
-  const month = voteMonthFor(todayInLondon());
-  if (await isSettled(month)) return null;
-  return loadVote(month, memberId, await rotaFor(month));
 }
 
 async function PickYourName({ secret }: { secret: string }) {
