@@ -125,3 +125,11 @@ button.line {
   font-size: var(--step--1);
   margin: 6px 0 0;
 }
+
+.seeAll {
+  display: inline-block;
+  color: var(--amber);
+  font-size: var(--step--1);
+  text-decoration: none;
+  padding: 10px 0 0;
+}

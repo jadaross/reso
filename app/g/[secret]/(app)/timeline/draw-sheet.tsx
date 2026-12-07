@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useState, useTransition } from "react";
 
 import { formatPriceTier, TIER_ROTATION } from "@/lib/cycle/tier";
@@ -126,6 +127,9 @@ export function DrawButton({
         ) : (
           <p className={styles.none}>None yet</p>
         )}
+        <Link href={`/g/${secret}/places`} className={styles.seeAll} onClick={close}>
+          See all yours
+        </Link>
         {error ? (
           <p className={styles.error} role="alert">
             {error}

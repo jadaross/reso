@@ -1,0 +1,183 @@
+.back {
+  display: inline-block;
+  color: var(--amber);
+  font-size: var(--step--1);
+  text-decoration: none;
+  padding: 8px 0;
+}
+
+.sub {
+  color: var(--muted);
+  font-size: var(--step--1);
+  margin: -14px 0 14px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bone);
+  font: inherit;
+  font-size: var(--step--1);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chipOn {
+  background: var(--bone);
+  border-color: var(--bone);
+  color: var(--bone-ink);
+  font-weight: 600;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  /* Clear of the floating add button. */
+  padding: 0 0 96px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name b {
+  display: block;
+  font-weight: 600;
+}
+
+.name small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.been .name b {
+  color: var(--muted);
+}
+
+.tier {
+  flex: 0 0 auto;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  padding: 2px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.edit {
+  min-height: 44px;
+  padding: 0 4px;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+
+.stars {
+  color: var(--amber);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.none {
+  color: var(--muted);
+  margin: 12px 0 0;
+}
+
+.form {
+  display: grid;
+  gap: 10px;
+}
+
+.field {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  background: var(--field);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  padding: 11px 12px;
+  color: var(--bone);
+  font: inherit;
+}
+
+.field::placeholder {
+  color: var(--muted);
+}
+
+.seg,
+.two {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.two {
+  grid-template-columns: 1fr 1fr;
+}
+
+.segButton,
+.save,
+.remove {
+  min-height: 44px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.segButton,
+.remove {
+  background: transparent;
+  border: 1px solid var(--hairline-strong);
+  color: var(--bone);
+}
+
+.segOn {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.save {
+  background: var(--amber);
+  border: none;
+  color: var(--bone-ink);
+}
+
+.save:disabled,
+.remove:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.error {
+  color: var(--amber);
+  font-size: var(--step--1);
+  margin: 0;
+}

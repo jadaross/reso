@@ -149,6 +149,9 @@ function NameMenu({
           >
             Not you?
           </button>
+          <Link role="menuitem" href={`${base}/places`} onClick={() => setOpen(false)}>
+            Your places
+          </Link>
           {isAdmin ? (
             <Link role="menuitem" href={`${base}/admin`} onClick={() => setOpen(false)}>
               Admin

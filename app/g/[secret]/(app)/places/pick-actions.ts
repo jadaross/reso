@@ -259,3 +259,71 @@ export async function removePick(
   revalidatePath(`/g/${secret}`);
   return { ok: true };
 }
+
+export type EditResult =
+  | { ok: true; pick: { id: string; name: string; tier: PriceTier; area: string | null } }
+  | { ok: false; error: string };
+
+/**
+ * Change one of your own Picks from Your places: its name, its link, its price.
+ *
+ * Only your own, and only one never drawn: a drawn Pick is what a Visit names.
+ * A changed link is read again the way an add reads it, and kept verbatim if it
+ * cannot be; an unchanged one is left alone.
+ */
+export async function editPick(
+  secret: string,
+  pickId: string,
+  edit: { name: string; link: string; tier: PriceTier },
+): Promise<EditResult> {
+  const member = await currentMember();
+  if (!member) return { ok: false, error: "Pick your name first." };
+  if (!TIERS.includes(edit.tier)) {
+    return { ok: false, error: "Pick cheap, middling or expensive." };
+  }
+
+  const db = getDb();
+  const mine = and(eq(picks.id, pickId), eq(picks.memberId, member.id));
+  const [current] = await db
+    .select({ rawLink: picks.rawLink, address: picks.address })
+    .from(picks)
+    .where(mine)
+    .limit(1);
+  if (!current) return { ok: false, error: "That place isn’t yours to change." };
+
+  const drawn = await db
+    .select({ pickId: draws.pickId })
+    .from(draws)
+    .where(eq(draws.pickId, pickId))
+    .limit(1);
+  if (drawn.length > 0) {
+    return { ok: false, error: "This one has been drawn, so it stays as it was." };
+  }
+
+  const name = edit.name.trim();
+  const link = edit.link.trim();
+  if (!name) return { ok: false, error: "Give it a name." };
+
+  let changes: Partial<typeof picks.$inferInsert> = { name, tier: edit.tier };
+  let address = current.address;
+  if (link !== (current.rawLink ?? "")) {
+    const parsed = link && isFetchableUrl(link) ? await resolvePlaceLink(link) : null;
+    address = parsed?.address ?? null;
+    changes = {
+      ...changes,
+      rawLink: link || null,
+      linkSource: parsed?.source ?? "unknown",
+      linkStatus: !link ? "none" : parsed ? "resolved" : "unresolved",
+      resolvedName: parsed?.name ?? null,
+      address,
+      lat: parsed?.lat ?? null,
+      lng: parsed?.lng ?? null,
+      externalPlaceId: parsed?.externalPlaceId ?? null,
+    };
+  }
+
+  await db.update(picks).set(changes).where(mine);
+  revalidatePath(`/g/${secret}/places`);
+  revalidatePath(`/g/${secret}`);
+  return { ok: true, pick: { id: pickId, name, tier: edit.tier, area: address } };
+}
