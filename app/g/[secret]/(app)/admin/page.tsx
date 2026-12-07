@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, count, countDistinct, eq, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 
 import { shortDate } from "@/lib/cycle/announcement";
@@ -63,9 +63,12 @@ export default async function AdminPage({
   const archived = everyone
     .filter((person) => person.archivedAt !== null)
     .map(({ id, name }) => ({ id, name }));
-  const [panelOutings, settings] = await Promise.all([
+  const db = getDb();
+  const [panelOutings, settings, [placeCount], [beenCount]] = await Promise.all([
     Promise.all(outings.map(describe)),
     loadReminderSettings(),
+    db.select({ n: count() }).from(picks),
+    db.select({ n: countDistinct(draws.pickId) }).from(draws),
   ]);
   const reminders = {
     on: REMINDERS.filter((reminder) => isEnabled(reminder.kind, settings)).length,
@@ -81,6 +84,7 @@ export default async function AdminPage({
         archived={archived}
         outings={panelOutings}
         reminders={reminders}
+        places={{ inDraw: placeCount?.n ?? 0, been: beenCount?.n ?? 0 }}
       />
     </>
   );

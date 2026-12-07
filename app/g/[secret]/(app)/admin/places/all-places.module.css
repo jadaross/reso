@@ -1,0 +1,79 @@
+.tiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.tier {
+  min-height: 56px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  padding: 8px 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tier b {
+  display: block;
+  font-family: var(--font-bricolage), var(--font-inter-tight), sans-serif;
+  font-size: var(--step-2);
+  color: var(--bone);
+}
+
+.tierOn {
+  border-color: var(--amber);
+}
+
+.count {
+  color: var(--muted);
+  font-size: var(--step--1);
+  margin: 14px 0 2px;
+}
+
+/* Where a name would be: a bar, so the list's shape shows without spoiling it. */
+.hidden {
+  display: block;
+  width: 9em;
+  height: 0.9em;
+  margin: 3px 0 4px;
+  border-radius: 4px;
+  background: var(--hairline-strong);
+}
+
+.twice {
+  color: var(--amber);
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.show {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 16px 0 0;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--amber);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.added {
+  color: var(--muted);
+  font-size: var(--step--1);
+  margin: -6px 0 0;
+}
+
+/* No floating add button here, so no room kept for one. */
+.list.list {
+  padding-bottom: 0;
+}

@@ -60,11 +60,13 @@ export type PanelProps = {
   archived: { id: string; name: string }[];
   /** How many reminders are switched on, of how many. */
   reminders: { on: number; total: number };
+  /** Every Pick, and how many of them have been drawn. */
+  places: { inDraw: number; been: number };
 };
 
 const STATUS_WORD = { open: "open", announced: "settled", done: "done" } as const;
 
-export function Panel({ secret, people, outings, archived, reminders }: PanelProps) {
+export function Panel({ secret, people, outings, archived, reminders, places }: PanelProps) {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -286,6 +288,19 @@ export function Panel({ secret, people, outings, archived, reminders }: PanelPro
         </section>
         );
       })}
+
+      <section className={styles.section}>
+        <h2 className={styles.heading}>Places</h2>
+        <Link href={`/g/${secret}/admin/places`} className={styles.link}>
+          <span>
+            All places
+            <small>
+              {places.inDraw} in the draw · {places.been} been
+            </small>
+          </span>
+          <span aria-hidden="true">&rsaquo;</span>
+        </Link>
+      </section>
 
       <section className={styles.section}>
         <h2 className={styles.heading}>Messages</h2>
